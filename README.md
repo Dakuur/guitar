@@ -11,6 +11,7 @@ A personal electric guitar assistant. It listens to what Spotify is playing and 
 - **22-fret neck** with root, 3, 5 and 7 in colour, 11 scales and 3 tunings.
 - **Live chords** detected from the audio. The second time a song plays, you also see the chords ahead.
 - **Likely chords ahead** the first time too, by learning the progression as it repeats.
+- **Chord shapes**: select any chord to see how to play it in the current tuning.
 - **Key suggestion** when the chords being played fit another key better.
 
 ## How it works

@@ -1,6 +1,7 @@
 import { SCALES, TUNINGS, keyName, nameChord, scaleChords, scaleNotes, scalesFor } from './theory.js';
 import { formatTime, nextPoll, progressAt } from './clock.js';
 import { drawNeck } from './fretboard.js';
+import { drawShape, shapeFor } from './shapes.js';
 import { predict } from './predict.js';
 import { chordAt, settle, suggestKey, unsaved } from './timeline.js';
 
@@ -89,12 +90,43 @@ function renderScale() {
   const chords = tonic !== null ? scaleChords(tonic, scaleId) : [];
   document.querySelector('.chords-section').hidden = !chords.length;
   $('chords').replaceChildren(...chords.map((c, i) => {
-    const b = el('button', '', { onclick: () => { chord = chord === i ? null : i; renderScale(); $('chords').children[i].focus(); } });
+    const b = el('button', '', { onclick: () => {
+      chord = chord === i ? null : i;
+      renderScale();
+      const card = $('chords').children[i];
+      card.focus();
+      if (chord !== null) showShape(c, card.getBoundingClientRect());
+    } });
     b.setAttribute('aria-pressed', chord === i);
     b.append(el('span', c.roman), el('b', c.name), el('span', c.tones.map(t => t.name).join(' ')));
     return b;
   }));
   renderNeck();
+}
+
+/** Show how to play a chord, next to the place that was clicked. */
+function showShape({ name, quality, tones }, near) {
+  const tuning = TUNINGS[prefs.tuning];
+  $('shape-name').textContent = name;
+  $('shape-box').innerHTML = drawShape(shapeFor(tones[0].pc, quality, prefs.tuning), [...tuning.notes].reverse(), tones, toneOf);
+  $('shape-tuning').textContent = prefs.tuning === 'standard' ? '' : `Tuning: ${tuning.label}`;
+  const box = $('shape');
+  if (!box.matches(':popover-open')) box.showPopover();
+  const { width, height } = box.getBoundingClientRect();
+  const above = near.top - height - 8, below = near.bottom + 8;
+  const top = below + height <= innerHeight ? below : above;
+  box.style.top = `${Math.max(8, Math.min(top, innerHeight - height - 8))}px`;
+  box.style.left = `${Math.max(8, Math.min(near.left, innerWidth - width - 8))}px`;
+}
+
+// Found by position: the blocks move and are redrawn all the time.
+function showLaneChord(event) {
+  if (!song) return;
+  const now = $('lane').querySelector('.playhead').getBoundingClientRect().left;
+  const ms = progressAt(song, Date.now()) + (event.clientX - now) / PX_PER_MS;
+  const found = chordAt(segments, ms) ?? chordAt(fresh, ms) ?? chordAt(queue, ms);
+  const named = found === null ? null : nameChord(found, key.tonic, key.mode);
+  if (named) showShape(named, new DOMRect(event.clientX, $('lane').getBoundingClientRect().top, 0, 64));
 }
 
 function renderNeck() {
@@ -251,6 +283,7 @@ function frame() {
     sounding = now;
     const named = now === null ? null : nameChord(now, key.tonic, key.mode);
     $('now-chord').textContent = named?.name ?? '–';
+    $('now-chord').disabled = !named;
     $('now-tones').textContent = named?.tones.map(t => t.name).join(' ') ?? '';
     if (chord === null) renderNeck();
   }
@@ -345,6 +378,11 @@ $('tonic').onchange = $('mode').onchange = () => changeKey(readKey());
 $('use-key').onclick = () => changeKey(suggestion);
 $('auto').onclick = () => keyRequest(song.track.id, { method: 'DELETE' });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+$('lane').onclick = showLaneChord;
+$('now-chord').onclick = () => {
+  const named = sounding === null ? null : nameChord(sounding, key.tonic, key.mode);
+  if (named) showShape(named, $('now-chord').getBoundingClientRect());
+};
 $('listen').onclick = () => setListening(!prefs.listen);
 $('follow').onclick = () => { prefs.follow = !prefs.follow; save(); renderLive(); renderNeck(); };
 setInterval(tick, 250);

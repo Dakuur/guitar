@@ -45,7 +45,7 @@
       <button id="listen" class="quiet">Listen</button>
     </div>
     <div id="lane" class="lane" aria-hidden="true"><div id="blocks" class="blocks"></div><div id="queue" class="blocks"></div><div class="playhead"></div></div>
-    <div class="live-now"><b id="now-chord">–</b><span id="now-tones"></span><span id="lane-hint" class="hint"></span></div>
+    <div class="live-now"><button id="now-chord" disabled>–</button><span id="now-tones"></span><span id="lane-hint" class="hint"></span></div>
   </section>
 
   <section class="panel" aria-label="Scale on the neck">
@@ -64,9 +64,14 @@
 
   <section class="chords-section" aria-labelledby="chords-title">
     <h2 id="chords-title">Chords in the scale</h2>
-    <p class="hint">Select one to see its notes on the neck</p>
+    <p class="hint">Select one to see how to play it and its notes on the neck</p>
     <div id="chords" class="chords"></div>
   </section>
 </main>
+<div id="shape" class="shape" popover role="dialog" aria-labelledby="shape-name">
+  <h3 id="shape-name"></h3>
+  <div id="shape-box"></div>
+  <p id="shape-tuning" class="hint"></p>
+</div>
 </body>
 </html>

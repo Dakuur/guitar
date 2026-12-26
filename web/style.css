@@ -39,6 +39,10 @@ option { background: var(--card); color: var(--text); font-size: 15px; }
 .link { background: none; border: 0; padding: 0; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .link:hover { color: var(--text); }
 
+.shape { position: fixed; inset: auto; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); color: var(--text); box-shadow: 0 8px 24px rgb(0 0 0 / .4); }
+.shape h3 { font-size: 20px; line-height: 28px; font-weight: 500; }
+.shape .hint:empty { display: none; }
+
 .live-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .live-head .hint { flex: 1; min-width: 160px; }
 .quiet { height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text-2); cursor: pointer; transition: background-color 150ms var(--ease), color 150ms var(--ease); }
@@ -51,7 +55,8 @@ option { background: var(--card); color: var(--text); font-size: 15px; }
 .blocks .likely { border: 1px dashed var(--muted); background: none; line-height: 46px; }
 .playhead { position: absolute; top: 0; bottom: 0; left: 30%; width: 2px; background: var(--text); }
 .live-now { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; }
-.live-now b { min-width: 72px; font-size: 32px; line-height: 40px; font-weight: 500; }
+.lane { cursor: pointer; }
+#now-chord { min-width: 72px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font-size: 32px; line-height: 40px; font-weight: 500; }
 .live-now .hint { margin-left: auto; }
 #now-tones { color: var(--text-2); font-size: 15px; word-spacing: 4px; }
 
@@ -68,6 +73,12 @@ option { background: var(--card); color: var(--text); font-size: 15px; }
 .neck svg { display: block; width: 100%; min-width: 960px; height: auto; font-family: inherit; }
 .neck text { text-anchor: middle; dominant-baseline: central; }
 .neck .num { fill: var(--muted); font-size: 12px; }
+.shape svg { display: block; width: 208px; height: 216px; }
+.shape text { text-anchor: middle; dominant-baseline: central; font-family: inherit; font-size: 13px; }
+.shape .off { fill: var(--text-2); }
+.shape .ring { fill: none; stroke: var(--tone); stroke-width: 2; }
+.shape .note circle { fill: var(--tone); }
+.shape .note text { fill: #17130f; font-weight: 600; }
 .neck .note text { fill: #17130f; font-size: 12px; font-weight: 600; }
 .neck .t-other circle { fill: var(--other); }
 .t-root { --tone: var(--root); } .t-third { --tone: var(--third); } .t-fifth { --tone: var(--fifth); } .t-seventh { --tone: var(--seventh); } .t-other { --tone: var(--other); }
@@ -93,7 +104,8 @@ h2 { font-size: 16px; line-height: 24px; font-weight: 500; }
   .bar { padding: 0 16px; } main { padding: 20px 16px; gap: 24px; }
   .song { flex-wrap: wrap; gap: 16px; } .cover { width: 72px; height: 72px; }
   h1 { font-size: 24px; line-height: 28px; }
-  .key { width: 100%; padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .song-text { flex-basis: 200px; }
+  .key { flex-basis: 100%; max-width: none; padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--line); }
   .panel { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

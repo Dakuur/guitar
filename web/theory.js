@@ -69,6 +69,7 @@ export function scaleChords(tonicPc, scaleId) {
     const mark = fifth === 6 ? '°' : fifth === 8 ? '+' : '';
     return {
       name: root.name + QUALITIES[intervals],
+      quality: QUALITIES[intervals],
       roman: root.degree.replace(/\d/g, '') + numeral + mark,
       tones: stack.map((n, k) => ({ pc: n.pc, name: n.name, label: k ? TONE_LABELS[intervals[k - 1]] : 'R' })),
     };
@@ -92,5 +93,6 @@ export function nameChord(chord, tonicPc, mode) {
     const pc = mod(root + semitones(degree));
     return { pc, name: spell(rootName, degree, pc), label: degree === '1' ? 'R' : degree };
   });
-  return { name: rootName + (minor ? 'm' : ''), tones };
+  const quality = minor ? 'm' : '';
+  return { name: rootName + quality, quality, tones };
 }
