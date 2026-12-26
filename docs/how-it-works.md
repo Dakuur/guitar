@@ -47,6 +47,16 @@ On the next listen that timeline already exists, which is why the chords ahead a
 
 Code: `app/listener.py`
 
+## 6. Guessing the chords ahead
+
+Songs repeat themselves, so the page guesses what comes next while a song plays for the first time. It compares the last chords with everything heard so far. If the same sequence appeared before, whatever followed it is shown ahead as dashed blocks, fainter when the past disagrees.
+
+An unexpected chord cancels the queue. That turn is now part of what was heard, so when the song gets there the same way again, it is expected. Longer matching sequences count more, which is how a verse and a chorus that share chords can lead to different places.
+
+Chords already known from an earlier listen always win over guesses.
+
+Code: `web/predict.js`
+
 ## What is saved
 
 In `data/guitar.db`, outside git: the Spotify session, the keys, and the chords with their times and evidence.

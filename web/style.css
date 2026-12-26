@@ -48,6 +48,7 @@ option { background: var(--card); color: var(--text); font-size: 15px; }
 .blocks { position: absolute; inset: 0 auto 0 30%; will-change: transform; }
 .blocks div { position: absolute; top: 8px; height: 48px; padding: 0 10px; overflow: hidden; border-radius: 4px; background: var(--raised); color: var(--text-2); font-size: 16px; line-height: 48px; }
 .blocks .on { background: var(--root); color: #17130f; font-weight: 500; }
+.blocks .likely { border: 1px dashed var(--muted); background: none; line-height: 46px; }
 .playhead { position: absolute; top: 0; bottom: 0; left: 30%; width: 2px; background: var(--text); }
 .live-now { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; }
 .live-now b { min-width: 72px; font-size: 32px; line-height: 40px; font-weight: 500; }

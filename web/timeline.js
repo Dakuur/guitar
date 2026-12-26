@@ -13,7 +13,8 @@ export function settle(previous, next) {
 /** Live segments not covered yet by the saved ones. */
 export function unsaved(live, saved) {
   return live.flatMap(([start, end, chord]) => {
-    const from = saved.find(([s, e]) => start >= s && start < e)?.[1] ?? start;
+    let from = start;
+    for (const [s, e] of saved) if (from >= s && from < e) from = e; // saved ones are in order
     return from < end ? [[from, end, chord]] : [];
   });
 }

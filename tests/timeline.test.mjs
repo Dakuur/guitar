@@ -56,3 +56,6 @@ test('live chords give way to saved ones', () => {
   assert.deepEqual(unsaved([[0, 900, 9], [900, 3000, 5]], [[0, 2000, 9]]), [[2000, 3000, 5]]);
   assert.deepEqual(unsaved([[0, 900, 9]], []), [[0, 900, 9]]);
 });
+test('a live chord spanning several saved ones keeps only its end', () => {
+  assert.deepEqual(unsaved([[0, 5000, 9]], [[0, 2000, 9], [2000, 4600, 5]]), [[4600, 5000, 9]]);
+});

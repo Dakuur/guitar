@@ -1,6 +1,7 @@
 import { SCALES, TUNINGS, keyName, nameChord, scaleChords, scaleNotes, scalesFor } from './theory.js';
 import { formatTime, nextPoll, progressAt } from './clock.js';
 import { drawNeck } from './fretboard.js';
+import { predict } from './predict.js';
 import { chordAt, settle, suggestKey, unsaved } from './timeline.js';
 
 const $ = id => document.getElementById(id);
@@ -19,6 +20,9 @@ let chord = null;         // index of the highlighted chord
 let live = { status: 'off', chord: 24, version: 0 };
 let segments = [];       // chords already heard in this song: [start, end, chord]
 let fresh = [];          // heard live, not saved yet
+let queue = [];          // likely chords ahead: [start, end, chord, confidence]
+let queueState = 'learning';
+let misses = 0;
 let suggestion = null;
 let sounding = null;     // detected chord under the playhead
 let stream;
@@ -132,20 +136,50 @@ function renderLive() {
   $('follow').setAttribute('aria-pressed', prefs.follow);
 }
 
-function renderBlocks() {
-  fresh = unsaved(fresh, segments);
-  $('blocks').replaceChildren(...[...segments, ...fresh].filter(s => s[2] !== 24).map(([start, end, c]) => {
-    const b = el('div', nameChord(c, key.tonic, key.mode).name);
-    b.style.left = `${start * PX_PER_MS}px`;
-    b.style.width = `${(end - start) * PX_PER_MS - 2}px`;
-    Object.assign(b.dataset, { start, end });
+function block([start, end, c]) {
+  const b = el('div', nameChord(c, key.tonic, key.mode).name);
+  b.style.left = `${start * PX_PER_MS}px`;
+  b.style.width = `${(end - start) * PX_PER_MS - 2}px`;
+  Object.assign(b.dataset, { start, end });
+  return b;
+}
+
+const SETTLE_MS = 600; // an unexpected chord must last this long to cancel the queue
+
+function renderQueue(at) {
+  if (!prefs.listen || song.status !== 'playing') {
+    queue = [];
+  } else {
+    const heard = [...segments, ...fresh].sort((a, b) => a[0] - b[0]);
+    const now = heard.findLast(([start]) => start <= at);
+    const expected = queue.some(([, , c]) => c % 12 === now?.[2] % 12);
+    if (queue.length && now && at - now[0] < SETTLE_MS && !expected) return;
+    const next = predict(heard, at);
+    // A save can blur the last moment, so one empty answer is not enough to cancel.
+    misses = next.length ? 0 : misses + 1;
+    if (queue.length && misses === 1) return;
+    if (next.length) queueState = 'likely';
+    else if (queue.length) queueState = 'cancelled';
+    queue = next;
+  }
+  $('queue').replaceChildren(...queue.map(q => {
+    const b = block(q);
+    b.className = 'likely';
+    b.style.opacity = 0.45 + 0.55 * q[3];
     return b;
   }));
+  const ahead = segments.some(([start]) => start > at + 5_000);
+  $('lane-hint').textContent = !prefs.listen || ahead ? ''
+    : { likely: 'Dashed chords are likely, from what has repeated', cancelled: 'New turn: learning it for next time', learning: 'Learning the progression' }[queueState];
+}
+
+function renderBlocks() {
+  fresh = unsaved(fresh, segments);
+  $('blocks').replaceChildren(...[...segments, ...fresh].filter(s => s[2] !== 24).map(block));
   suggestion = song && key.source !== 'manual' ? suggestKey(segments, key) : null;
   $('suggestion').hidden = !suggestion;
   if (suggestion) $('use-key').textContent = `${keyName(suggestion.tonic, suggestion.mode)} ${suggestion.mode}`;
-  const ahead = song && segments.some(([start]) => start > progressAt(song, Date.now()) + 5_000);
-  $('lane-hint').textContent = ahead || !prefs.listen ? '' : 'Next time it plays you will also see the chords ahead';
+  if (song) renderQueue(progressAt(song, Date.now()));
 }
 
 async function loadChords() {
@@ -186,11 +220,13 @@ async function setListening(on) {
   renderLive();
 }
 
+let queuedAt = 0;
 function frame() {
   requestAnimationFrame(frame);
   if (!song) return;
   const at = progressAt(song, Date.now());
-  $('blocks').style.transform = `translateX(${-at * PX_PER_MS}px)`;
+  $('blocks').style.transform = $('queue').style.transform = `translateX(${-at * PX_PER_MS}px)`;
+  if (Date.now() - queuedAt > 400) { queuedAt = Date.now(); renderQueue(at); }
   for (const b of $('blocks').children) b.classList.toggle('on', at >= b.dataset.start && at < b.dataset.end);
   // Saved chords are smoothed and on time; the live one fills in what is new.
   let now = chordAt(segments, at);
@@ -205,7 +241,9 @@ function frame() {
         block.style.width = `${(at - last[0]) * PX_PER_MS - 2}px`;
       }
     } else {
-      fresh.push([at, at + 1, now]);
+      // Continue from the last known chord, so that a save leaves no hole behind.
+      const known = [...segments, ...fresh].reduce((end, s) => (s[1] <= at ? Math.max(end, s[1]) : end), 0);
+      fresh.push([at - known < 1_500 ? known : at, at + 1, now]);
       renderBlocks();
     }
   }
@@ -277,7 +315,7 @@ async function poll() {
   if (state.track) {
     const changed = song?.track.id !== state.track.id;
     song = settle(song, { ...state, receivedAt: Date.now() });
-    if (changed) { segments = []; fresh = []; }
+    if (changed) { segments = []; fresh = []; queue = []; queueState = 'learning'; }
     renderSong(state.status);
     if (changed) {
       key = { tonic: null, mode: key.mode, tempo: null };
