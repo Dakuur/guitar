@@ -61,6 +61,8 @@ Code: `web/predict.js`
 
 Selecting a chord opens its shape: an open position when there is a common one, otherwise a movable shape with the root on the sixth or fifth string. It follows the chosen tuning. In drop D it moves the note on the lowest string two frets up, or leaves that string out if the hand cannot reach, and half a step down it moves the shape up a fret. The tests check the notes every shape produces.
 
+The shape opens over the highest frets, so the notes you are about to play stay in view. While a chord is shown, the other notes of the scale are plain dots: their degrees belong to the scale, not to the chord.
+
 Code: `web/shapes.js`
 
 ## 8. Full screen

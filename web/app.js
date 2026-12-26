@@ -1,7 +1,7 @@
-import { SCALES, TUNINGS, keyName, nameChord, scaleChords, scaleNotes, scalesFor } from './theory.js';
+import { SCALES, TUNINGS, keyName, nameChord, pretty, scaleChords, scaleNotes, scalesFor } from './theory.js';
 import { formatTime, nextPoll, progressAt } from './clock.js';
 import { drawNeck } from './fretboard.js';
-import { screenScale, stringGap } from './layout.js';
+import { screenScale, shapePosition, stringGap } from './layout.js';
 import { drawShape, shapeFor } from './shapes.js';
 import { predict } from './predict.js';
 import { chordAt, settle, suggestKey, unsaved } from './timeline.js';
@@ -34,9 +34,12 @@ let pollId = 0;
 const toneOf = label => ({ R: 'root', 1: 'root', 3: 'third', 5: 'fifth', 7: 'seventh' }[label.replace(/[b#]/g, '')] ?? 'other');
 const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
 
+const scaleName = () => `${pretty(keyName(key.tonic, key.mode))} ${SCALES[prefs.scale[key.mode]].label.toLowerCase()}`;
+
 function renderSong(status) {
   const track = song?.track;
-  $('title').textContent = track?.title ?? 'Free exploration';
+  if (track) $('title').textContent = track.title;
+  else $('title').textContent = scaleName();
   $('artist').textContent = track ? `${track.artists} · ${track.album}` : 'Pick a key and see it on the neck';
   $('cover').hidden = !track?.image;
   $('backdrop').hidden = !track?.image;
@@ -65,7 +68,7 @@ function renderKey() {
   const { tonic, mode } = key;
   $('tonic').replaceChildren(
     ...(tonic === null ? [new Option('?', '')] : []),
-    ...Array.from({ length: 12 }, (_, pc) => new Option(keyName(pc, mode), pc)));
+    ...Array.from({ length: 12 }, (_, pc) => new Option(pretty(keyName(pc, mode)), pc)));
   $('tonic').value = tonic ?? '';
   $('mode').value = mode;
   $('key-meta').textContent = [
@@ -88,6 +91,7 @@ function renderScale() {
   }));
   for (const b of $('labels').children) b.setAttribute('aria-pressed', b.dataset.label === prefs.label);
   $('tuning').value = prefs.tuning;
+  if (!song) $('title').textContent = scaleName();
 
   const chords = tonic !== null ? scaleChords(tonic, scaleId) : [];
   document.querySelector('.chords-section').hidden = !chords.length;
@@ -100,7 +104,7 @@ function renderScale() {
       if (chord !== null) showShape(c, card.getBoundingClientRect());
     } });
     b.setAttribute('aria-pressed', chord === i);
-    b.append(el('span', c.roman), el('b', c.name), el('span', c.tones.map(t => t.name).join(' ')));
+    b.append(el('span', pretty(c.roman)), el('b', pretty(c.name)), el('span', pretty(c.tones.map(t => t.name).join(' '))));
     return b;
   }));
   renderNeck();
@@ -109,16 +113,15 @@ function renderScale() {
 /** Show how to play a chord, next to the place that was clicked. */
 function showShape({ name, quality, tones }, near) {
   const tuning = TUNINGS[prefs.tuning];
-  $('shape-name').textContent = name;
+  $('shape-name').textContent = pretty(name);
   $('shape-box').innerHTML = drawShape(shapeFor(tones[0].pc, quality, prefs.tuning), [...tuning.notes].reverse(), tones, toneOf);
   $('shape-tuning').textContent = prefs.tuning === 'standard' ? '' : `Tuning: ${tuning.label}`;
   const box = $('shape');
   if (!box.matches(':popover-open')) box.showPopover();
-  const { width, height } = box.getBoundingClientRect();
-  const above = near.top - height - 8, below = near.bottom + 8;
-  const top = below + height <= innerHeight ? below : above;
-  box.style.top = `${Math.max(8, Math.min(top, innerHeight - height - 8))}px`;
-  box.style.left = `${Math.max(8, Math.min(near.left, innerWidth - width - 8))}px`;
+  const size = { width: box.offsetWidth, height: box.offsetHeight }; // unlike its rectangle, not affected by the entrance
+  const { left, top } = shapePosition(near, size, $('neck').getBoundingClientRect(), { width: innerWidth, height: innerHeight });
+  box.style.left = `${left}px`;
+  box.style.top = `${top}px`;
 }
 
 // Found by position: the blocks move and are redrawn all the time.
@@ -159,20 +162,20 @@ function renderNeck() {
   const active = chord !== null ? scaleChords(tonic, scaleId)[chord] : followed;
   const shown = active ? active.tones : scale;
   const tones = new Set(shown.map(n => n.pc));
-  const text = n => prefs.label === 'name' ? n.name : n.label;
+  const text = n => pretty(prefs.label === 'name' ? n.name : n.label);
   const notes = [
     ...(active ? scale.filter(n => !tones.has(n.pc)).map(n => ({ pc: n.pc, text: text(n), tone: 'other', dim: true })) : []),
     ...shown.map(n => ({ pc: n.pc, text: text(n), tone: toneOf(n.label) })),
   ];
   const title = !known && !active ? 'Pick the key of the song to see its scale'
-    : active ? active.name : `${keyName(tonic, mode)} ${SCALES[scaleId].label.toLowerCase()}`;
+    : active ? pretty(active.name) : scaleName();
   const neck = $('neck');
   const gap = document.body.classList.contains('fit') ? stringGap(neck.clientWidth, neck.clientHeight) : undefined;
   drawNeck(neck, TUNINGS[prefs.tuning].notes, notes, title, gap);
   $('legend-title').textContent = title;
   $('legend').replaceChildren(...shown.map(n => {
-    const li = el('li', n.name, { className: `t-${toneOf(n.label)}` });
-    li.append(el('span', n.label));
+    const li = el('li', pretty(n.name), { className: `t-${toneOf(n.label)}` });
+    li.append(el('span', pretty(n.label)));
     return li;
   }));
 }
@@ -188,11 +191,13 @@ function renderLive() {
   $('live').hidden = !song;
   $('live-status').textContent = LIVE_STATUS[prefs.listen ? live.status : 'off'];
   $('listen').textContent = prefs.listen ? 'Stop' : 'Listen';
+  $('listen').classList.toggle('strong', !prefs.listen);
+  $('follow').hidden = !prefs.listen;
   $('follow').setAttribute('aria-pressed', prefs.follow);
 }
 
 function block([start, end, c]) {
-  const b = el('div', nameChord(c, key.tonic, key.mode).name);
+  const b = el('div', pretty(nameChord(c, key.tonic, key.mode).name));
   b.style.left = `${start * PX_PER_MS}px`;
   b.style.width = `${(end - start) * PX_PER_MS - 2}px`;
   Object.assign(b.dataset, { start, end });
@@ -233,7 +238,7 @@ function renderBlocks() {
   $('blocks').replaceChildren(...[...segments, ...fresh].filter(s => s[2] !== 24).map(block));
   suggestion = song && key.source !== 'manual' ? suggestKey(segments, key) : null;
   $('suggestion').hidden = !suggestion;
-  if (suggestion) $('use-key').textContent = `${keyName(suggestion.tonic, suggestion.mode)} ${suggestion.mode}`;
+  if (suggestion) $('use-key').textContent = `${pretty(keyName(suggestion.tonic, suggestion.mode))} ${suggestion.mode}`;
   if (song) renderQueue(progressAt(song, Date.now()));
 }
 
@@ -305,9 +310,9 @@ function frame() {
   if (now !== sounding) {
     sounding = now;
     const named = now === null ? null : nameChord(now, key.tonic, key.mode);
-    $('now-chord').textContent = named?.name ?? '–';
+    $('now-chord').textContent = named ? pretty(named.name) : '–';
     $('now-chord').disabled = !named;
-    $('now-tones').textContent = named?.tones.map(t => t.name).join(' ') ?? '';
+    $('now-tones').textContent = named ? pretty(named.tones.map(t => t.name).join(' ')) : '';
     if (chord === null) renderNeck();
   }
 }

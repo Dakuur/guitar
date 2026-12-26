@@ -7,6 +7,9 @@ const KEY_NAMES = {
 };
 
 const scale = (label, mode, degrees, parent) => ({ label, mode, degrees: degrees.split(' '), parent });
+/** Names and degrees as shown on screen. */
+export const pretty = text => text.replaceAll('b', '♭').replaceAll('#', '♯');
+
 export const SCALES = {
   minor: scale('Natural minor', 'minor', '1 2 b3 4 5 b6 b7'),
   minorPentatonic: scale('Minor pentatonic', 'minor', '1 b3 4 5 b7', 'minor'),

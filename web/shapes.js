@@ -1,4 +1,6 @@
 // One way to play each chord. Strings go from low to high; null is not played.
+import { pretty } from './theory.js';
+
 const x = null;
 
 const OPEN = {
@@ -72,7 +74,7 @@ export function drawShape({ frets, barre, fingers }, openNotes, tones, toneOf) {
   const marks = frets.map((f, s) => {
     if (f === x) return `<text class="off" x="${X(s)}" y="22">×</text>`;
     const tone = tones.find(t => t.pc === (openNotes[s] + f) % 12);
-    const name = `<text class="off" x="${X(s)}" y="204">${tone.name}</text>`;
+    const name = `<text class="off" x="${X(s)}" y="204">${pretty(tone.name)}</text>`;
     const role = `t-${toneOf(tone.label)}`;
     return name + (f === 0 ? `<circle class="ring ${role}" cx="${X(s)}" cy="22" r="6"/>`
       : `<g class="note ${role}"><circle cx="${X(s)}" cy="${Y(f)}" r="12"/><text x="${X(s)}" y="${Y(f)}">${fingers[s]}</text></g>`);

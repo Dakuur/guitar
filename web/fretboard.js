@@ -8,11 +8,10 @@ const real = n => (1 - 2 ** (-n / 12)) / (1 - 2 ** (-FRETS / 12));
 const wire = n => NUT + (END - NUT) * (n / FRETS + real(n)) / 2;
 const middle = n => n ? (wire(n - 1) + wire(n)) / 2 : OPEN;
 
-function board(gap) {
+function board(gap, covered) {
   const BOTTOM = TOP + gap * 5;
-  const mid = (TOP + BOTTOM) / 2;
   const inlays = [3, 5, 7, 9, 12, 15, 17, 19, 21].flatMap(f =>
-    (f === 12 ? [mid - gap, mid + gap] : [mid]).map(y => `<circle cx="${middle(f)}" cy="${y}" r="7" fill="#d9d4c6" opacity=".45"/>`));
+    (f === 12 ? [1, 3] : [2]).filter(s => !covered(s, f) && !covered(s + 1, f)).map(s => TOP + gap * (s + 0.5)).map(y => `<circle class="inlay" cx="${middle(f)}" cy="${y}" r="7" fill="#d9d4c6" opacity=".45"/>`));
   const wires = Array.from({ length: FRETS }, (_, i) =>
     `<rect x="${wire(i + 1) - 1.5}" y="6" width="3" height="${BOTTOM + 12}" fill="url(#nickel)"/>`);
   const strings = GAUGES.map((g, s) =>
@@ -32,10 +31,14 @@ function board(gap) {
 /** notes: [{ pc, text, tone, dim }] */
 export function drawNeck(element, tuning, notes, description, gap = 36) {
   const byPc = new Map(notes.map(n => [n.pc, n]));
-  const dots = positions(tuning, FRETS, byPc.keys()).map(({ string, fret, pc }) => {
+  const places = positions(tuning, FRETS, byPc.keys());
+  const taken = new Set(places.map(p => `${p.string},${p.fret}`));
+  const dots = places.map(({ string, fret, pc }) => {
     const n = byPc.get(pc);
-    return `<g class="note t-${n.tone}${n.dim ? ' dim' : ''}"><circle cx="${middle(fret)}" cy="${TOP + gap * string}" r="13"/>` +
+    // Dots only: a scale degree here would read as part of the chord.
+    if (n.dim) return `<g class="note t-${n.tone} dim"><circle cx="${middle(fret)}" cy="${TOP + gap * string}" r="5"/></g>`;
+    return `<g class="note t-${n.tone}"><circle cx="${middle(fret)}" cy="${TOP + gap * string}" r="13"/>` +
       `<text x="${middle(fret)}" y="${TOP + gap * string}">${n.text}</text></g>`;
   });
-  element.innerHTML = `<svg viewBox="0 0 ${NECK_WIDTH} ${NECK_MARGINS + gap * 5}" role="img" aria-label="${description}">${board(gap)}${dots.join('')}</svg>`;
+  element.innerHTML = `<svg viewBox="0 0 ${NECK_WIDTH} ${NECK_MARGINS + gap * 5}" role="img" aria-label="${description}">${board(gap, (string, fret) => taken.has(`${string},${fret}`))}${dots.join('')}</svg>`;
 }
