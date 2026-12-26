@@ -1,0 +1,320 @@
+import { SCALES, TUNINGS, keyName, nameChord, scaleChords, scaleNotes, scalesFor } from './theory.js';
+import { formatTime, nextPoll, progressAt } from './clock.js';
+import { drawNeck } from './fretboard.js';
+import { chordAt, settle, suggestKey, unsaved } from './timeline.js';
+
+const $ = id => document.getElementById(id);
+const saved = JSON.parse(localStorage.getItem('guitar') || '{}');
+const prefs = {
+  label: 'degree', tuning: 'standard', listen: false, follow: true,
+  scale: { minor: 'minor', major: 'major' },
+  free: { tonic: 9, mode: 'minor' }, ...saved,
+};
+const save = () => localStorage.setItem('guitar', JSON.stringify(prefs));
+
+let song = null;          // last known playback, with receivedAt
+let key = prefs.free;     // { tonic, mode, tempo, source }
+let keyNote = '';
+let chord = null;         // index of the highlighted chord
+let live = { status: 'off', chord: 24, version: 0 };
+let segments = [];       // chords already heard in this song: [start, end, chord]
+let fresh = [];          // heard live, not saved yet
+let suggestion = null;
+let sounding = null;     // detected chord under the playhead
+let stream;
+let timer;
+let pollId = 0;
+
+const toneOf = label => ({ R: 'root', 1: 'root', 3: 'third', 5: 'fifth', 7: 'seventh' }[label.replace(/[b#]/g, '')] ?? 'other');
+const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
+
+function renderSong(status) {
+  const track = song?.track;
+  $('title').textContent = track?.title ?? 'Free exploration';
+  $('artist').textContent = track ? `${track.artists} · ${track.album}` : 'Pick a key and see it on the neck';
+  $('cover').hidden = !track?.image;
+  if (track?.image && $('cover').src !== track.image) $('cover').src = track.image;
+  $('progress').hidden = !track;
+  $('connect').hidden = status !== 'disconnected';
+  document.title = track ? `${track.title} · Guitar` : 'Guitar';
+  if (!track) return;
+  $('total').textContent = formatTime(track.duration_ms);
+  $('minutes').replaceChildren(...Array.from({ length: Math.ceil(track.duration_ms / 60_000) - 1 }, (_, i) => {
+    const dot = document.createElement('i');
+    dot.style.left = `${(i + 1) * 60_000 / track.duration_ms * 100}%`;
+    return dot;
+  }));
+  tick();
+}
+
+function tick() {
+  if (!song) return;
+  const at = progressAt(song, Date.now());
+  $('elapsed').textContent = formatTime(at);
+  $('played').style.transform = `scaleX(${at / song.track.duration_ms})`;
+}
+
+function renderKey() {
+  const { tonic, mode } = key;
+  $('tonic').replaceChildren(
+    ...(tonic === null ? [new Option('?', '')] : []),
+    ...Array.from({ length: 12 }, (_, pc) => new Option(keyName(pc, mode), pc)));
+  $('tonic').value = tonic ?? '';
+  $('mode').value = mode;
+  $('key-meta').textContent = [
+    keyNote || { manual: 'Corrected by you', reccobeats: 'From ReccoBeats' }[key.source],
+    key.tempo && `${Math.round(key.tempo)} BPM`,
+  ].filter(Boolean).join(' · ');
+  $('auto').hidden = key.source !== 'manual';
+  sounding = null; // spelled again with the new key
+  renderBlocks();
+  renderScale();
+}
+
+function renderScale() {
+  const { tonic, mode } = key;
+  const scaleId = prefs.scale[mode];
+  $('scales').replaceChildren(...scalesFor(mode).map(id => {
+    const b = el('button', SCALES[id].label, { onclick: () => { prefs.scale[mode] = id; chord = null; save(); renderScale(); } });
+    b.setAttribute('aria-pressed', id === scaleId);
+    return b;
+  }));
+  for (const b of $('labels').children) b.setAttribute('aria-pressed', b.dataset.label === prefs.label);
+  $('tuning').value = prefs.tuning;
+
+  const chords = tonic !== null ? scaleChords(tonic, scaleId) : [];
+  document.querySelector('.chords-section').hidden = !chords.length;
+  $('chords').replaceChildren(...chords.map((c, i) => {
+    const b = el('button', '', { onclick: () => { chord = chord === i ? null : i; renderScale(); $('chords').children[i].focus(); } });
+    b.setAttribute('aria-pressed', chord === i);
+    b.append(el('span', c.roman), el('b', c.name), el('span', c.tones.map(t => t.name).join(' ')));
+    return b;
+  }));
+  renderNeck();
+}
+
+function renderNeck() {
+  const { tonic, mode } = key;
+  const scaleId = prefs.scale[mode];
+  const known = tonic !== null;
+  const scale = known ? scaleNotes(tonic, scaleId).map(n => ({ ...n, label: n.degree === '1' ? 'R' : n.degree })) : [];
+  const followed = prefs.follow && prefs.listen && sounding !== null ? nameChord(sounding, tonic, mode) : null;
+  const active = chord !== null ? scaleChords(tonic, scaleId)[chord] : followed;
+  const shown = active ? active.tones : scale;
+  const tones = new Set(shown.map(n => n.pc));
+  const text = n => prefs.label === 'name' ? n.name : n.label;
+  const notes = [
+    ...(active ? scale.filter(n => !tones.has(n.pc)).map(n => ({ pc: n.pc, text: text(n), tone: 'other', dim: true })) : []),
+    ...shown.map(n => ({ pc: n.pc, text: text(n), tone: toneOf(n.label) })),
+  ];
+  const title = !known && !active ? 'Pick the key of the song to see its scale'
+    : active ? active.name : `${keyName(tonic, mode)} ${SCALES[scaleId].label.toLowerCase()}`;
+  drawNeck($('neck'), TUNINGS[prefs.tuning].notes, notes, title);
+  $('legend-title').textContent = title;
+  $('legend').replaceChildren(...shown.map(n => {
+    const li = el('li', n.name, { className: `t-${toneOf(n.label)}` });
+    li.append(el('span', n.label));
+    return li;
+  }));
+}
+
+const PX_PER_MS = 0.07;
+const LIVE_STATUS = {
+  off: 'Off', starting: 'Connecting to the audio', listening: 'Listening to Spotify only',
+  silent: 'No audio: is Spotify playing on this PC?', not_running: 'Open the Spotify app on this PC',
+  unsupported: 'Only works on Windows', failed: 'Could not capture the audio, retrying',
+};
+
+function renderLive() {
+  $('live').hidden = !song;
+  $('live-status').textContent = LIVE_STATUS[prefs.listen ? live.status : 'off'];
+  $('listen').textContent = prefs.listen ? 'Stop' : 'Listen';
+  $('follow').setAttribute('aria-pressed', prefs.follow);
+}
+
+function renderBlocks() {
+  fresh = unsaved(fresh, segments);
+  $('blocks').replaceChildren(...[...segments, ...fresh].filter(s => s[2] !== 24).map(([start, end, c]) => {
+    const b = el('div', nameChord(c, key.tonic, key.mode).name);
+    b.style.left = `${start * PX_PER_MS}px`;
+    b.style.width = `${(end - start) * PX_PER_MS - 2}px`;
+    Object.assign(b.dataset, { start, end });
+    return b;
+  }));
+  suggestion = song && key.source !== 'manual' ? suggestKey(segments, key) : null;
+  $('suggestion').hidden = !suggestion;
+  if (suggestion) $('use-key').textContent = `${keyName(suggestion.tonic, suggestion.mode)} ${suggestion.mode}`;
+  const ahead = song && segments.some(([start]) => start > progressAt(song, Date.now()) + 5_000);
+  $('lane-hint').textContent = ahead || !prefs.listen ? '' : 'Next time it plays you will also see the chords ahead';
+}
+
+async function loadChords() {
+  const id = song?.track.id;
+  if (!id) return;
+  try {
+    const r = await fetch(`/api/chords/${id}`);
+    if (!r.ok) return;
+    const next = await r.json();
+    if (song?.track.id !== id) return;
+    segments = next;
+    renderBlocks();
+  } catch { /* the next version brings them */ }
+}
+
+async function setListening(on) {
+  prefs.listen = on;
+  save();
+  if (on && !stream) {
+    stream = new EventSource('/api/live');
+    stream.onmessage = e => {
+      const before = live.version;
+      live = JSON.parse(e.data);
+      renderLive();
+      if (live.version !== before) loadChords();
+    };
+  } else if (!on) {
+    stream?.close();
+    stream = null;
+  }
+  renderLive();
+  renderBlocks();
+  renderNeck();
+  try {
+    const r = await fetch('/api/listen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) });
+    if (r.ok) live = await r.json();
+  } catch { /* poll() already reports that the server is down */ }
+  renderLive();
+}
+
+function frame() {
+  requestAnimationFrame(frame);
+  if (!song) return;
+  const at = progressAt(song, Date.now());
+  $('blocks').style.transform = `translateX(${-at * PX_PER_MS}px)`;
+  for (const b of $('blocks').children) b.classList.toggle('on', at >= b.dataset.start && at < b.dataset.end);
+  // Saved chords are smoothed and on time; the live one fills in what is new.
+  let now = chordAt(segments, at);
+  if (now === null && prefs.listen && live.status === 'listening' && song.status === 'playing') {
+    now = live.chord;
+    const last = fresh.at(-1);
+    if (last?.[2] === now && at >= last[1] && at - last[1] < 500) {
+      last[1] = at;
+      const block = $('blocks').lastElementChild;
+      if (now !== 24 && block) {
+        block.dataset.end = at + 100;
+        block.style.width = `${(at - last[0]) * PX_PER_MS - 2}px`;
+      }
+    } else {
+      fresh.push([at, at + 1, now]);
+      renderBlocks();
+    }
+  }
+  if (now !== sounding) {
+    sounding = now;
+    const named = now === null ? null : nameChord(now, key.tonic, key.mode);
+    $('now-chord').textContent = named?.name ?? '–';
+    $('now-tones').textContent = named?.tones.map(t => t.name).join(' ') ?? '';
+    if (chord === null) renderNeck();
+  }
+}
+
+async function keyRequest(id, options) {
+  const requested = id;
+  let next, note = '';
+  try {
+    const r = await fetch(`/api/key/${id}`, options);
+    if (!r.ok) throw new Error(r.status);
+    next = await r.json();
+    if (next.tonic === null) note = 'Key not found, pick it yourself';
+  } catch {
+    next = { tonic: null, mode: null, tempo: null };
+    note = 'Could not look up the key, pick it yourself';
+  }
+  if (song?.track.id !== requested) return; // the song changed meanwhile
+  key = { ...next, mode: next.mode ?? 'minor' };
+  keyNote = note;
+  chord = null;
+  renderKey();
+}
+
+const readKey = () => ({ tonic: $('tonic').value === '' ? null : Number($('tonic').value), mode: $('mode').value });
+
+function changeKey({ tonic, mode }) {
+  chord = null;
+  if (!song) {
+    key = prefs.free = { tonic, mode };
+    save();
+    renderKey();
+  } else if (tonic === null) {
+    key = { ...key, mode };
+    renderKey();
+  } else {
+    keyRequest(song.track.id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tonic, mode }) });
+  }
+}
+
+const STATUS = {
+  playing: 'Playing on Spotify', paused: 'Paused', idle: 'Nothing playing on Spotify',
+  disconnected: 'Spotify not connected', limited: 'Spotify asked to wait a moment',
+};
+
+async function poll() {
+  clearTimeout(timer);
+  const id = ++pollId;
+  let state;
+  try {
+    const r = await fetch('/api/now');
+    if (!r.ok) throw new Error(r.status);
+    state = await r.json();
+  } catch {
+    state = { status: 'offline' };
+  }
+  if (id !== pollId) return;
+  $('status').textContent = STATUS[state.status] ?? (
+    state.status === 'offline' ? 'The server is not responding'
+      : state.detail === 'forbidden' ? 'Spotify denied access: check your app and Premium' : 'Cannot reach Spotify');
+
+  if (state.track) {
+    const changed = song?.track.id !== state.track.id;
+    song = settle(song, { ...state, receivedAt: Date.now() });
+    if (changed) { segments = []; fresh = []; }
+    renderSong(state.status);
+    if (changed) {
+      key = { tonic: null, mode: key.mode, tempo: null };
+      keyNote = 'Looking up the key';
+      chord = null;
+      renderKey();
+      keyRequest(state.track.id);
+      loadChords();
+    }
+    if (prefs.listen && live.status === 'off' && !document.hidden) setListening(true);
+    renderLive();
+  } else if (state.status === 'idle' || state.status === 'disconnected') {
+    const had = song;
+    song = null;
+    renderSong(state.status);
+    renderLive();
+    if (had) { key = prefs.free; keyNote = ''; chord = null; renderKey(); }
+  }
+  const pace = state.track ? song : state;
+  timer = setTimeout(poll, nextPoll(pace, Date.now(), document.hidden));
+}
+
+$('tuning').replaceChildren(...Object.entries(TUNINGS).map(([id, t]) => new Option(t.label, id)));
+$('tuning').onchange = e => { prefs.tuning = e.target.value; save(); renderScale(); };
+$('labels').onclick = e => { if (e.target.dataset.label) { prefs.label = e.target.dataset.label; save(); renderScale(); } };
+$('tonic').onchange = $('mode').onchange = () => changeKey(readKey());
+$('use-key').onclick = () => changeKey(suggestion);
+$('auto').onclick = () => keyRequest(song.track.id, { method: 'DELETE' });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+$('listen').onclick = () => setListening(!prefs.listen);
+$('follow').onclick = () => { prefs.follow = !prefs.follow; save(); renderLive(); renderNeck(); };
+setInterval(tick, 250);
+requestAnimationFrame(frame);
+
+renderKey();
+poll();
+if (new URLSearchParams(location.search).get('login') === 'failed') {
+  $('artist').textContent = 'Could not connect to Spotify, try again';
+  history.replaceState(null, '', '/');
+}

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guitar</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="bar">
+  <span class="wordmark">Guitar</span>
+  <span id="status" class="status" role="status"></span>
+</header>
+<main>
+  <section class="song" aria-label="Current song">
+    <img id="cover" class="cover" alt="" hidden>
+    <div class="song-text">
+      <h1 id="title">Free exploration</h1>
+      <p id="artist">Pick a key and see it on the neck</p>
+      <div id="progress" class="progress" hidden>
+        <span id="elapsed">0:00</span>
+        <div class="string"><div id="played" class="played"></div><div id="minutes"></div></div>
+        <span id="total">0:00</span>
+      </div>
+      <a id="connect" class="primary" href="/login" hidden>Connect Spotify</a>
+    </div>
+    <div class="key">
+      <span class="label" id="key-label">Key</span>
+      <div class="key-selects" role="group" aria-labelledby="key-label">
+        <select id="tonic" aria-label="Tonic"></select>
+        <select id="mode" aria-label="Mode"><option value="minor">minor</option><option value="major">major</option></select>
+      </div>
+      <p class="key-meta"><span id="key-meta"></span> <button id="auto" class="link" hidden>Back to automatic</button></p>
+      <p id="suggestion" class="key-meta" hidden>The chords suggest <button id="use-key" class="link"></button></p>
+    </div>
+  </section>
+
+  <section id="live" class="live" aria-labelledby="live-title" hidden>
+    <div class="live-head">
+      <h2 id="live-title">Live chords</h2>
+      <span id="live-status" class="hint" role="status"></span>
+      <button id="follow" class="quiet" aria-pressed="false">Follow on the neck</button>
+      <button id="listen" class="quiet">Listen</button>
+    </div>
+    <div id="lane" class="lane" aria-hidden="true"><div id="blocks" class="blocks"></div><div class="playhead"></div></div>
+    <div class="live-now"><b id="now-chord">–</b><span id="now-tones"></span><span id="lane-hint" class="hint"></span></div>
+  </section>
+
+  <section class="panel" aria-label="Scale on the neck">
+    <div class="controls">
+      <div id="scales" class="tabs" role="group" aria-label="Scale"></div>
+      <div class="options">
+        <div id="labels" class="tabs" role="group" aria-label="Note labels">
+          <button data-label="degree">Intervals</button><button data-label="name">Notes</button>
+        </div>
+        <select id="tuning" aria-label="Tuning"></select>
+      </div>
+    </div>
+    <div id="neck" class="neck" tabindex="0" role="region" aria-label="Neck"></div>
+    <div class="legend"><span id="legend-title" class="label"></span><ul id="legend"></ul></div>
+  </section>
+
+  <section class="chords-section" aria-labelledby="chords-title">
+    <h2 id="chords-title">Chords in the scale</h2>
+    <p class="hint">Select one to see its notes on the neck</p>
+    <div id="chords" class="chords"></div>
+  </section>
+</main>
+</body>
+</html>
