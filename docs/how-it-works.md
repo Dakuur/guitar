@@ -63,6 +63,12 @@ Selecting a chord opens its shape: an open position when there is a common one, 
 
 Code: `web/shapes.js`
 
+## 8. Full screen
+
+The page is laid out for 1440 × 900 and scaled to the real screen, so everything fits without scrolling. The neck takes the space that is left by spreading its strings. On screens too small for that, the normal scrolling layout stays. The cover behind is darkened so that text stays readable over bright artwork.
+
+Code: `web/layout.js`
+
 ## What is saved
 
 In `data/guitar.db`, outside git: the Spotify session, the keys, and the chords with their times and evidence.

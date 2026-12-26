@@ -9,9 +9,14 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
+<div id="backdrop" class="backdrop" aria-hidden="true" hidden><img id="backdrop-cover" alt=""></div>
 <header class="bar">
   <span class="wordmark">Guitar</span>
   <span id="status" class="status" role="status"></span>
+  <button id="fullscreen" class="quiet" hidden>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="fullscreen-icon"/></svg>
+    <span id="fullscreen-label">Full screen</span>
+  </button>
 </header>
 <main>
   <section class="song" aria-label="Current song">

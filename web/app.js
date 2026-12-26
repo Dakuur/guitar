@@ -1,6 +1,7 @@
 import { SCALES, TUNINGS, keyName, nameChord, scaleChords, scaleNotes, scalesFor } from './theory.js';
 import { formatTime, nextPoll, progressAt } from './clock.js';
 import { drawNeck } from './fretboard.js';
+import { screenScale, stringGap } from './layout.js';
 import { drawShape, shapeFor } from './shapes.js';
 import { predict } from './predict.js';
 import { chordAt, settle, suggestKey, unsaved } from './timeline.js';
@@ -38,7 +39,8 @@ function renderSong(status) {
   $('title').textContent = track?.title ?? 'Free exploration';
   $('artist').textContent = track ? `${track.artists} · ${track.album}` : 'Pick a key and see it on the neck';
   $('cover').hidden = !track?.image;
-  if (track?.image && $('cover').src !== track.image) $('cover').src = track.image;
+  $('backdrop').hidden = !track?.image;
+  if (track?.image && $('cover').src !== track.image) $('cover').src = $('backdrop-cover').src = track.image;
   $('progress').hidden = !track;
   $('connect').hidden = status !== 'disconnected';
   document.title = track ? `${track.title} · Guitar` : 'Guitar';
@@ -123,10 +125,29 @@ function showShape({ name, quality, tones }, near) {
 function showLaneChord(event) {
   if (!song) return;
   const now = $('lane').querySelector('.playhead').getBoundingClientRect().left;
-  const ms = progressAt(song, Date.now()) + (event.clientX - now) / PX_PER_MS;
+  const ms = progressAt(song, Date.now()) + (event.clientX - now) / scale / PX_PER_MS;
   const found = chordAt(segments, ms) ?? chordAt(fresh, ms) ?? chordAt(queue, ms);
   const named = found === null ? null : nameChord(found, key.tonic, key.mode);
   if (named) showShape(named, new DOMRect(event.clientX, $('lane').getBoundingClientRect().top, 0, 64));
+}
+
+const FULLSCREEN_ICONS = {
+  enter: 'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3',
+  exit: 'M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3',
+};
+let scale = 1;
+
+function renderLayout() {
+  const full = Boolean(document.fullscreenElement);
+  const fit = full ? screenScale(innerWidth, innerHeight) : null;
+  scale = fit ?? 1;
+  document.body.classList.toggle('full', full);
+  document.body.classList.toggle('fit', fit !== null);
+  document.body.style.setProperty('--scale', scale);
+  $('fullscreen-label').textContent = full ? 'Exit full screen' : 'Full screen';
+  $('fullscreen-icon').setAttribute('d', FULLSCREEN_ICONS[full ? 'exit' : 'enter']);
+  if ($('shape').matches(':popover-open')) $('shape').hidePopover();
+  renderNeck();
 }
 
 function renderNeck() {
@@ -145,7 +166,9 @@ function renderNeck() {
   ];
   const title = !known && !active ? 'Pick the key of the song to see its scale'
     : active ? active.name : `${keyName(tonic, mode)} ${SCALES[scaleId].label.toLowerCase()}`;
-  drawNeck($('neck'), TUNINGS[prefs.tuning].notes, notes, title);
+  const neck = $('neck');
+  const gap = document.body.classList.contains('fit') ? stringGap(neck.clientWidth, neck.clientHeight) : undefined;
+  drawNeck(neck, TUNINGS[prefs.tuning].notes, notes, title, gap);
   $('legend-title').textContent = title;
   $('legend').replaceChildren(...shown.map(n => {
     const li = el('li', n.name, { className: `t-${toneOf(n.label)}` });
@@ -378,6 +401,12 @@ $('tonic').onchange = $('mode').onchange = () => changeKey(readKey());
 $('use-key').onclick = () => changeKey(suggestion);
 $('auto').onclick = () => keyRequest(song.track.id, { method: 'DELETE' });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+$('fullscreen').hidden = !document.fullscreenEnabled;
+$('fullscreen').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+document.addEventListener('fullscreenchange', renderLayout);
+addEventListener('resize', renderLayout);
+// The neck takes the space the other sections leave, which changes with their content.
+new ResizeObserver(() => { if (document.body.classList.contains('fit')) renderNeck(); }).observe($('neck'));
 $('lane').onclick = showLaneChord;
 $('now-chord').onclick = () => {
   const named = sounding === null ? null : nameChord(sounding, key.tonic, key.mode);
@@ -388,6 +417,7 @@ $('follow').onclick = () => { prefs.follow = !prefs.follow; save(); renderLive()
 setInterval(tick, 250);
 requestAnimationFrame(frame);
 
+renderLayout();
 renderKey();
 poll();
 if (new URLSearchParams(location.search).get('login') === 'failed') {
