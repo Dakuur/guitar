@@ -5,7 +5,7 @@ See the chord playing on Spotify and, from the second listen on, the ones ahead.
 
 ## Decisions
 - Audio comes from Windows per-process capture (Spotify desktop only). It is never saved and only passes through memory.
-- Chords are saved with their times, per song.
+- How well each chord fits each moment is saved per song and averaged over listens. The chords are decided over the whole song, so more listens refine them.
 - 24 chords: major and minor. Sevenths cannot be told apart reliably.
 - The key of the song breaks ties, for example in power chords. It does not prevent detecting chords outside the key.
 - When the chords fit another key clearly better, the page suggests it. It never overrides a manual key.

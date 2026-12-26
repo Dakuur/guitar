@@ -32,7 +32,8 @@ Code: `app/capture.py`
 2. The energy is spread over the 12 notes, with the bass measured separately.
 3. The result is compared with 24 templates: 12 major and 12 minor chords.
 4. The key gives a small push to the chords that belong to it. This helps with power chords, which have no third, and does not prevent detecting chords outside the key.
-5. A Viterbi algorithm picks the most plausible sequence and reduces flicker.
+5. A Viterbi algorithm picks the most plausible sequence over the whole song. Changing chord takes evidence, and it takes more to swap major and minor on the same root or to leave the key.
+6. The live chord uses the same idea with less patience: it changes once the new chord is clearly ahead.
 
 Code: `app/chords.py`
 
@@ -40,13 +41,15 @@ Code: `app/chords.py`
 
 What is detected waits for the next answer from Spotify. If the position matches, it is saved to that song's timeline. After a seek, a pause or a change of song it is dropped, so a song does not end up with another song's chords.
 
+What is stored is how well each chord fits each moment, averaged over every listen. New listens add evidence instead of replacing the old result, and correcting the key decides the chords again.
+
 On the next listen that timeline already exists, which is why the chords ahead are visible.
 
 Code: `app/listener.py`
 
 ## What is saved
 
-In `data/guitar.db`, outside git: the Spotify session, the keys, and the chords with their times.
+In `data/guitar.db`, outside git: the Spotify session, the keys, and the chords with their times and evidence.
 
 ## Phases
 

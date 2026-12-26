@@ -1,48 +1,58 @@
+import base64
 import threading
 import time
 
 import numpy as np
 
 from .capture import CaptureError
-from .chords import HOP_SECONDS, NONE, SILENCE_RMS, ChordDetector
+from .chords import HOP_SECONDS, SILENCE_RMS, ChordDetector, smooth
 
 RATE = 22050
 SEEK_MS = 1500
 SILENT_SECONDS = 5
 UNWATCHED_SECONDS = 90
 RETRY_SECONDS = 3
+SLOT_MS = round(HOP_SECONDS * 1000)
+MAX_LISTENS = 8       # so that newer listens keep some weight
+MAX_MISSING_SLOTS = 5  # longer gaps were never heard
 
 
-def merge(segments, heard, hop):
-    """Write heard [(position_ms, chord)] over saved [[start, end, chord]]."""
-    fresh = []
-    for position, chord in heard:
-        start, end = round(position - hop / 2), round(position + hop / 2)
-        if fresh and start - fresh[-1][1] < hop / 2:
-            if fresh[-1][2] == chord:
-                fresh[-1][1] = end
+class Evidence:
+    """How well each chord fits each moment of a song, averaged over every listen."""
+
+    def __init__(self, duration_ms, saved=None):
+        slots = duration_ms // SLOT_MS + 1
+        self._table = np.zeros((slots, 26), "<f2")  # listens, then the 25 scores
+        if saved:
+            table = np.frombuffer(base64.b64decode(saved), "<f2").reshape(-1, 26)[:slots]
+            self._table[:len(table)] = table
+
+    def dump(self):
+        return base64.b64encode(self._table.tobytes()).decode()
+
+    def add(self, frames):
+        """Add [(position_ms, scores)] from one listen."""
+        for position, scores in frames:
+            row = self._table[int(position // SLOT_MS)]
+            listens = min(row[0] + 1, MAX_LISTENS)
+            row[1:] += (scores - row[1:]) / listens
+            row[0] = listens
+
+    def segments(self, key):
+        """[[start_ms, end_ms, chord]] of everything heard, decided over the whole song."""
+        heard = np.flatnonzero(self._table[:, 0])
+        result = []
+        for run in np.split(heard, np.flatnonzero(np.diff(heard) > MAX_MISSING_SLOTS) + 1):
+            if not len(run):
                 continue
-            start = fresh[-1][1]
-        fresh.append([start, end, chord])
-    result = []
-    for start, end, chord in segments:
-        for f_start, f_end, _ in fresh:
-            if f_end <= start or f_start >= end:
-                continue
-            if f_start > start:
-                result.append([start, f_start, chord])
-            start = f_end
-        if start < end:
-            result.append([start, end, chord])
-    joined = []
-    for segment in sorted(result + fresh):
-        if joined and segment[0] - joined[-1][1] < hop / 2:
-            if joined[-1][2] == segment[2]:
-                joined[-1][1] = segment[1]
-                continue
-            segment[0] = joined[-1][1]
-        joined.append(segment)
-    return joined
+            rows = self._table[run[0]:run[-1] + 1, 1:].astype(float)
+            start = int(run[0])
+            chords = smooth(rows, key)
+            for i in range(1, len(chords) + 1):
+                if i == len(chords) or chords[i] != chords[i - 1]:
+                    result.append([start * SLOT_MS, (int(run[0]) + i) * SLOT_MS, chords[i - 1]])
+                    start = int(run[0]) + i
+        return result
 
 
 class Listener:
@@ -86,8 +96,11 @@ class Listener:
 
     def set_key(self, track_id, tonic, mode):
         with self._lock:
+            changed = self._key != (track_id, (tonic, mode))
             self._key = (track_id, (tonic, mode))
             self._apply_key()
+            if changed and self._anchor and self._anchor[2]["id"] == track_id:
+                self._decide(self._anchor[2], [])
 
     def update(self, state, at=None):
         """Take a playback state. What was heard is saved only if it agrees with it."""
@@ -128,18 +141,28 @@ class Listener:
             self._status = "silent" if at - self._last_sound > SILENT_SECONDS else "listening"
             self._detector.feed(samples, at)
 
+    def _key_of(self, track_id):
+        return self._key[1] if self._key[0] == track_id else (None, None)
+
     def _apply_key(self):
-        track_id, key = self._key
-        current = self._anchor and self._anchor[2]["id"] == track_id
-        self._detector.set_key(*(key if current else (None, None)))
+        self._detector.set_key(*(self._key_of(self._anchor[2]["id"]) if self._anchor else (None, None)))
 
     def _save(self, track, since, start):
-        heard = [(start + (t - since) * 1000, chord) for t, chord in self._detector.take()]
-        heard = [(p, chord) for p, chord in heard if 0 <= p <= track["duration_ms"]]
+        heard = [(start + (t - since) * 1000, scores) for t, scores in self._detector.take()]
+        self._decide(track, [(p, scores) for p, scores in heard if 0 <= p <= track["duration_ms"]])
+
+    def _decide(self, track, heard):
+        """Add what was heard and work out the chords of the song again."""
+        name = f"evidence:{track['id']}"
+        saved = self._store.get(name)
+        if not heard and not saved:
+            return
+        evidence = Evidence(track["duration_ms"], saved)
         if heard:
-            merged = merge(self.chords(track["id"]), heard, HOP_SECONDS * 1000)
-            self._store.set(f"chords:{track['id']}", merged)
-            self._version += 1
+            evidence.add(heard)
+            self._store.set(name, evidence.dump())
+        self._store.set(f"chords:{track['id']}", evidence.segments(self._key_of(track["id"])))
+        self._version += 1
 
     def _run(self, stop):
         while not stop.is_set():

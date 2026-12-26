@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from app.listener import Listener, merge
+from app.listener import Evidence, Listener
 from app.store import Store
 from tests.test_chords import RATE, strum
 
@@ -15,16 +15,6 @@ def listener(tmp_path):
     s = Store(tmp_path / "t.db")
     yield Listener(s, capture=None)
     s.close()
-
-
-def test_merge_overwrites_only_what_was_heard():
-    old = [[0, 1000, 9], [1000, 2000, 5]]
-    assert merge(old, [(900, 0), (1100, 0)], 200) == [[0, 800, 9], [800, 1200, 0], [1200, 2000, 5]]
-
-
-def test_merge_joins_equal_neighbours_and_keeps_gaps():
-    assert merge([[0, 1000, 9]], [(1100, 9), (1300, 9)], 200) == [[0, 1400, 9]]
-    assert merge([[0, 1000, 9]], [(5100, 9)], 200) == [[0, 1000, 9], [5000, 5200, 9]]
 
 
 def test_heard_chords_are_saved_at_song_position(listener):
@@ -123,5 +113,50 @@ def test_last_seconds_are_kept_when_the_next_song_follows(listener):
     assert listener.chords("b" * 22) == []
 
 
-def test_saved_chords_have_no_hairline_gaps():
-    assert merge([[0, 1000, 9]], [(1110, 5)], 200) == [[0, 1000, 9], [1000, 1210, 5]]
+def row(chord, strength=0.4):
+    scores = np.full(25, 0.3)
+    scores[chord] += strength
+    return scores
+
+
+def heard(chord, start, end, strength=0.4):
+    return [(ms + 100, row(chord, strength)) for ms in range(start, end, 200)]
+
+
+def test_evidence_becomes_segments():
+    e = Evidence(60_000)
+    e.add(heard(9, 0, 4000) + heard(5, 4000, 8000))
+    assert e.segments(None) == [[0, 4000, 9], [4000, 8000, 5]]
+
+
+def test_unheard_parts_stay_empty_and_missing_frames_do_not_matter():
+    e = Evidence(60_000)
+    e.add(heard(9, 0, 2000) + heard(9, 2200, 4000) + heard(9, 20_000, 24_000))
+    assert e.segments(None) == [[0, 4000, 9], [20_000, 24_000, 9]]
+
+
+def test_listens_add_up_instead_of_replacing():
+    e = Evidence(60_000)
+    e.add(heard(9, 0, 4000, 0.6))
+    e.add(heard(5, 0, 4000, 0.2))
+    assert e.segments(None) == [[0, 4000, 9]]
+
+
+def test_evidence_survives_saving():
+    e = Evidence(60_000)
+    e.add(heard(9, 0, 4000))
+    again = Evidence(60_000, e.dump())
+    assert again.segments(None) == e.segments(None)
+
+
+def test_correcting_the_key_decides_the_chords_again(listener):
+    power = strum(9, False, 4, power=True)
+    listener.update(state(30_000), at=100.0)
+    listener.set_key("a" * 22, 9, "major")
+    listener.feed(power, at=104.0)
+    listener.update(state(34_000), at=104.0)
+    assert {c for _, _, c in listener.chords("a" * 22)} == {9}
+    version = listener.live()["version"]
+    listener.set_key("a" * 22, 9, "minor")
+    assert {c for _, _, c in listener.chords("a" * 22)} == {21}
+    assert listener.live()["version"] > version

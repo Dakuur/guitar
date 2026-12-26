@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from app.chords import NONE, ChordDetector
+from app.chords import NONE, ChordDetector, smooth
 
 RATE = 22050
 
@@ -27,7 +27,8 @@ def heard(audio, key=None):
     for i in range(0, len(audio), 441):
         block = audio[i:i + 441]
         d.feed(block, (i + len(block)) / RATE)
-    return d.take()
+    frames = d.take()
+    return list(zip([t for t, _ in frames], smooth(np.array([s for _, s in frames]), key)))
 
 
 def main_chord(path):
@@ -81,3 +82,44 @@ def test_take_empties_and_reset_forgets():
     d.feed(strum(9, True), 4.0)
     d.reset()
     assert d.take() == [] and d.live == NONE
+
+
+def evidence(*runs):
+    """Scores that favour each chord for a number of frames: (chord, frames, strength)."""
+    rows = []
+    for chord, frames, strength in runs:
+        row = np.full(25, 0.3)
+        row[chord] += strength
+        rows += [row] * frames
+    return np.array(rows)
+
+
+def test_a_brief_doubt_does_not_change_the_chord():
+    path = smooth(evidence((21, 10, 0.3), (9, 2, 0.3), (21, 10, 0.3)), None)
+    assert set(path) == {21}
+
+
+def test_a_lasting_change_is_kept():
+    path = smooth(evidence((21, 10, 0.3), (5, 10, 0.3)), None)
+    assert list(path) == [21] * 10 + [5] * 10
+
+
+def test_leaving_the_key_needs_more_evidence():
+    doubt = evidence((21, 10, 0.3), (6, 5, 0.5), (21, 10, 0.3))
+    assert 6 in smooth(doubt, None)
+    assert 6 not in smooth(doubt, (9, "minor"))
+
+
+def test_switching_major_and_minor_needs_more_evidence():
+    assert 5 in smooth(evidence((21, 10, 0.3), (5, 5, 0.5), (21, 10, 0.3)), None)
+    assert 9 not in smooth(evidence((21, 10, 0.3), (9, 5, 0.5), (21, 10, 0.3)), None)
+
+
+def test_live_chord_waits_for_a_clear_lead():
+    d = ChordDetector(RATE)
+    for row in evidence((21, 10, 0.3), (5, 2, 0.35)):
+        d.hear(row)
+    assert d.live == 21
+    for row in evidence((5, 5, 0.35)):
+        d.hear(row)
+    assert d.live == 5
