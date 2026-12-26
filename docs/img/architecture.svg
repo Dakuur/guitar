@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 900" font-family="'Instrument Sans', system-ui, sans-serif" role="img" aria-label="Audio from the Spotify app is copied to the chord detector, the Spotify API provides the position, and the timeline joins both and reaches the browser">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8a8a90"/></marker><marker id="h" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e9a23b"/></marker></defs>
+<rect width="1280" height="900" fill="#0f0f10"/><text x="40" y="56" font-size="30" font-weight="500" fill="#ededed">From Spotify's audio to the fretboard</text>
+<text x="40" y="84" font-size="16" fill="#a1a1a6">Audio gives the chords, the API gives the position, and together they make the timeline</text>
+<rect x="40" y="300" width="1200" height="560" rx="16" fill="#19191b" stroke="#343437"/><text x="60" y="330" font-size="14" fill="#a1a1a6">My PC</text>
+<rect x="370" y="350" width="560" height="480" rx="16" fill="#141415" stroke="#343437"/><text x="390" y="380" font-size="14" fill="#a1a1a6">Python server (FastAPI)</text>
+<rect x="1010" y="350" width="200" height="480" rx="16" fill="#141415" stroke="#343437"/><text x="1030" y="380" font-size="14" fill="#a1a1a6">Browser</text>
+<rect x="570" y="130" width="160" height="74" rx="10" fill="#232325" stroke="#3a3a3d"/>
+<text x="584" y="157" font-size="16" font-weight="500" fill="#ededed">Spotify Web API</text>
+<text x="584" y="178" font-size="13" fill="#a1a1a6">song and position</text>
+<rect x="750" y="130" width="160" height="74" rx="10" fill="#232325" stroke="#3a3a3d"/>
+<text x="764" y="157" font-size="16" font-weight="500" fill="#ededed">ReccoBeats</text>
+<text x="764" y="178" font-size="13" fill="#a1a1a6">key and BPM</text>
+<rect x="70" y="400" width="200" height="84" rx="10" fill="#232325" stroke="#e9a23b"/>
+<text x="84" y="427" font-size="16" font-weight="500" fill="#ededed">Spotify</text>
+<text x="84" y="448" font-size="13" fill="#a1a1a6">desktop app</text>
+<text x="84" y="466" font-size="13" fill="#a1a1a6"></text>
+<rect x="70" y="600" width="200" height="74" rx="10" fill="#232325" stroke="#3a3a3d"/>
+<text x="84" y="627" font-size="16" font-weight="500" fill="#ededed">My headphones</text>
+<text x="84" y="648" font-size="13" fill="#a1a1a6">sound as usual</text>
+<rect x="390" y="400" width="160" height="84" rx="10" fill="#232325" stroke="#e9a23b"/>
+<text x="404" y="427" font-size="16" font-weight="500" fill="#ededed">Capture</text>
+<text x="404" y="448" font-size="13" fill="#a1a1a6">WASAPI, only the</text>
+<text x="404" y="466" font-size="13" fill="#a1a1a6">Spotify process</text>
+<rect x="570" y="400" width="160" height="84" rx="10" fill="#232325" stroke="#3a3a3d"/>
+<text x="584" y="427" font-size="16" font-weight="500" fill="#ededed">Playback</text>
+<text x="584" y="448" font-size="13" fill="#a1a1a6">PKCE login and</text>
+<text x="584" y="466" font-size="13" fill="#a1a1a6">current position</text>
+<rect x="750" y="400" width="160" height="84" rx="10" fill="#232325" stroke="#3a3a3d"/>
+<text x="764" y="427" font-size="16" font-weight="500" fill="#ededed">Key</text>
+<text x="764" y="448" font-size="13" fill="#a1a1a6">automatic or</text>
+<text x="764" y="466" font-size="13" fill="#a1a1a6">fixed by hand</text>
+<rect x="390" y="570" width="160" height="102" rx="10" fill="#232325" stroke="#e9a23b"/>
+<text x="404" y="597" font-size="16" font-weight="500" fill="#ededed">Detector</text>
+<text x="404" y="618" font-size="13" fill="#a1a1a6">FFT, 12 notes</text>
+<text x="404" y="636" font-size="13" fill="#a1a1a6">and Viterbi:</text>
+<text x="404" y="654" font-size="13" fill="#a1a1a6">24 chords</text>
+<rect x="570" y="570" width="340" height="102" rx="10" fill="#232325" stroke="#3a3a3d"/>
+<text x="584" y="597" font-size="16" font-weight="500" fill="#ededed">Timeline</text>
+<text x="584" y="618" font-size="13" fill="#a1a1a6">puts each chord at its moment and drops</text>
+<text x="584" y="636" font-size="13" fill="#a1a1a6">what it heard if the song was changed</text>
+<text x="584" y="654" font-size="13" fill="#a1a1a6">or skipped through</text>
+<rect x="570" y="740" width="340" height="66" rx="10" fill="#232325" stroke="#3a3a3d"/>
+<text x="584" y="767" font-size="16" font-weight="500" fill="#ededed">SQLite</text>
+<text x="584" y="788" font-size="13" fill="#a1a1a6">chords, keys and session. Never audio</text>
+<rect x="1030" y="400" width="160" height="84" rx="10" fill="#232325" stroke="#3a3a3d"/>
+<text x="1044" y="427" font-size="16" font-weight="500" fill="#ededed">Scale</text>
+<text x="1044" y="448" font-size="13" fill="#a1a1a6">neck and chords</text>
+<text x="1044" y="466" font-size="13" fill="#a1a1a6">in the key</text>
+<rect x="1030" y="570" width="160" height="102" rx="10" fill="#232325" stroke="#3a3a3d"/>
+<text x="1044" y="597" font-size="16" font-weight="500" fill="#ededed">Live chords</text>
+<text x="1044" y="618" font-size="13" fill="#a1a1a6">the current one</text>
+<text x="1044" y="636" font-size="13" fill="#a1a1a6">and, once heard,</text>
+<text x="1044" y="654" font-size="13" fill="#a1a1a6">the ones ahead</text>
+<path d="M170 400V167H564" fill="none" stroke="#8a8a90" stroke-width="1.5" stroke-dasharray="5 5" marker-end="url(#a)"/>
+<text x="184" y="158" font-size="13" text-anchor="start" fill="#a1a1a6">Spotify knows what my account is playing</text>
+<path d="M170 484V594" fill="none" stroke="#8a8a90" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="182" y="545" font-size="13" text-anchor="start" fill="#a1a1a6">audio</text>
+<path d="M270 442H384" fill="none" stroke="#e9a23b" stroke-width="2.5" marker-end="url(#h)"/>
+<text x="320" y="418" font-size="13" text-anchor="middle" fill="#e9a23b">copy</text>
+<path d="M470 484V564" fill="none" stroke="#e9a23b" stroke-width="2.5" marker-end="url(#h)"/>
+<text x="482" y="522" font-size="13" text-anchor="start" fill="#e9a23b">samples,</text>
+<text x="482" y="539" font-size="13" text-anchor="start" fill="#e9a23b">in memory</text>
+<path d="M550 621H564" fill="none" stroke="#e9a23b" stroke-width="2.5" marker-end="url(#h)"/>
+<path d="M650 204V394" fill="none" stroke="#8a8a90" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="638" y="250" font-size="13" text-anchor="end" fill="#a1a1a6">every 5 s</text>
+<path d="M830 204V394" fill="none" stroke="#8a8a90" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="842" y="250" font-size="13" text-anchor="start" fill="#a1a1a6">once per song</text>
+<path d="M650 484V564" fill="none" stroke="#8a8a90" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="662" y="528" font-size="13" text-anchor="start" fill="#a1a1a6">position</text>
+<path d="M740 672V734" fill="none" stroke="#8a8a90" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="752" y="708" font-size="13" text-anchor="start" fill="#a1a1a6">saves</text>
+<path d="M910 442H1024" fill="none" stroke="#8a8a90" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="970" y="432" font-size="13" text-anchor="middle" fill="#a1a1a6">HTTP</text>
+<path d="M910 621H1024" fill="none" stroke="#e9a23b" stroke-width="2.5" marker-end="url(#h)"/>
+<text x="970" y="611" font-size="13" text-anchor="middle" fill="#e9a23b">SSE</text></svg>
