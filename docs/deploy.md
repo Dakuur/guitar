@@ -11,7 +11,7 @@ The Pi asks GitHub, and nothing connects to the Pi. That way there are no open p
 
 ## First installation
 
-The Pi needs git, curl and Python 3.11 with `python3-venv`. From the project folder on the PC, in Git Bash:
+The Pi needs git, curl and Python 3.11 with `python3-venv`. Checked on a Raspberry Pi 5 with Raspberry Pi OS 12. From the project folder on the PC, in Git Bash:
 
 ```
 ssh rpi5.local 'bash -s' < deploy/install.sh
