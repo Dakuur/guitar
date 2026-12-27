@@ -70,6 +70,10 @@ class Listener:
         self._watched = 0
         self._thread = self._stop = None
 
+    @property
+    def can_listen(self):
+        return self._capture is not None
+
     def start(self):
         if self._thread and self._thread.is_alive():
             return

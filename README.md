@@ -26,7 +26,8 @@ The Spotify API says what is playing and at which position, but gives no audio o
 - Audio capture needs Windows and the Spotify desktop app.
 - It tells major and minor chords apart, but not sevenths, tabs or solos.
 - Accuracy has only been measured with synthetic chords. With real music it varies a lot: it follows some songs well and jumps between wrong chords in others.
-- It has no login of its own: it only answers on `127.0.0.1` and must not be exposed to the internet.
+- Only Spotify accounts added to the app in the Spotify dashboard can sign in.
+- A corrected key is shared by everyone who uses the same server.
 
 ## Setup
 
@@ -42,7 +43,7 @@ You need Python 3.11 or later, Spotify Premium and an app in the [Spotify dashbo
 .venv\Scripts\python -m uvicorn app.main:build --factory --host 127.0.0.1 --port 8000 --timeout-graceful-shutdown 2
 ```
 
-Open http://127.0.0.1:8000, connect Spotify and select **Listen**.
+Open http://127.0.0.1:8000, sign in with Spotify and select **Listen**.
 
 ## Deploy
 

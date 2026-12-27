@@ -30,7 +30,10 @@ let sounding = null;     // detected chord under the playhead
 let stream;
 let timer;
 let pollId = 0;
+let canListen = true;     // whether the server can hear Spotify
+let notice = '';          // why the last sign-in did not work
 
+const listening = () => prefs.listen && canListen;
 const toneOf = label => ({ R: 'root', 1: 'root', 3: 'third', 5: 'fifth', 7: 'seventh' }[label.replace(/[b#]/g, '')] ?? 'other');
 const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
 
@@ -40,7 +43,7 @@ function renderSong(status) {
   const track = song?.track;
   if (track) $('title').textContent = track.title;
   else $('title').textContent = scaleName();
-  $('artist').textContent = track ? `${track.artists} · ${track.album}` : 'Pick a key and see it on the neck';
+  $('artist').textContent = track ? `${track.artists} · ${track.album}` : notice || 'Pick a key and see it on the neck';
   $('cover').hidden = !track?.image;
   $('backdrop').hidden = !track?.image;
   if (track?.image && $('cover').src !== track.image) $('cover').src = $('backdrop-cover').src = track.image;
@@ -158,7 +161,7 @@ function renderNeck() {
   const scaleId = prefs.scale[mode];
   const known = tonic !== null;
   const scale = known ? scaleNotes(tonic, scaleId).map(n => ({ ...n, label: n.degree === '1' ? 'R' : n.degree })) : [];
-  const followed = prefs.follow && prefs.listen && sounding !== null ? nameChord(sounding, tonic, mode) : null;
+  const followed = prefs.follow && (listening() || !canListen) && sounding !== null ? nameChord(sounding, tonic, mode) : null;
   const active = chord !== null ? scaleChords(tonic, scaleId)[chord] : followed;
   const shown = active ? active.tones : scale;
   const tones = new Set(shown.map(n => n.pc));
@@ -189,10 +192,12 @@ const LIVE_STATUS = {
 
 function renderLive() {
   $('live').hidden = !song;
-  $('live-status').textContent = LIVE_STATUS[prefs.listen ? live.status : 'off'];
+  $('live-status').textContent = canListen ? LIVE_STATUS[prefs.listen ? live.status : 'off']
+    : segments.length ? 'From earlier listens' : 'This song has not been heard yet';
+  $('listen').hidden = !canListen;
   $('listen').textContent = prefs.listen ? 'Stop' : 'Listen';
   $('listen').classList.toggle('strong', !prefs.listen);
-  $('follow').hidden = !prefs.listen;
+  $('follow').hidden = canListen && !prefs.listen;
   $('follow').setAttribute('aria-pressed', prefs.follow);
 }
 
@@ -207,7 +212,7 @@ function block([start, end, c]) {
 const SETTLE_MS = 600; // an unexpected chord must last this long to cancel the queue
 
 function renderQueue(at) {
-  if (!prefs.listen || song.status !== 'playing') {
+  if (!listening() || song.status !== 'playing') {
     queue = [];
   } else {
     const heard = [...segments, ...fresh].sort((a, b) => a[0] - b[0]);
@@ -229,7 +234,7 @@ function renderQueue(at) {
     return b;
   }));
   const ahead = segments.some(([start]) => start > at + 5_000);
-  $('lane-hint').textContent = !prefs.listen || ahead ? ''
+  $('lane-hint').textContent = !listening() || ahead ? ''
     : { likely: 'Dashed chords are likely, from what has repeated', cancelled: 'New turn: learning it for next time', learning: 'Learning the progression' }[queueState];
 }
 
@@ -252,6 +257,7 @@ async function loadChords() {
     if (song?.track.id !== id) return;
     segments = next;
     renderBlocks();
+    renderLive();
   } catch { /* the next version brings them */ }
 }
 
@@ -290,7 +296,7 @@ function frame() {
   for (const b of $('blocks').children) b.classList.toggle('on', at >= b.dataset.start && at < b.dataset.end);
   // Saved chords are smoothed and on time; the live one fills in what is new.
   let now = chordAt(segments, at);
-  if (now === null && prefs.listen && live.status === 'listening' && song.status === 'playing') {
+  if (now === null && listening() && live.status === 'listening' && song.status === 'playing') {
     now = live.chord;
     const last = fresh.at(-1);
     if (last?.[2] === now && at >= last[1] && at - last[1] < 500) {
@@ -354,7 +360,7 @@ function changeKey({ tonic, mode }) {
 
 const STATUS = {
   playing: 'Playing on Spotify', paused: 'Paused', idle: 'Nothing playing on Spotify',
-  disconnected: 'Spotify not connected', limited: 'Spotify asked to wait a moment',
+  disconnected: 'Not signed in', limited: 'Spotify asked to wait a moment',
 };
 
 async function poll() {
@@ -369,6 +375,8 @@ async function poll() {
     state = { status: 'offline' };
   }
   if (id !== pollId) return;
+  canListen = state.listen ?? canListen;
+  if (state.status !== 'offline') $('sign-out').hidden = state.status === 'disconnected';
   $('status').textContent = STATUS[state.status] ?? (
     state.status === 'offline' ? 'The server is not responding'
       : state.detail === 'forbidden' ? 'Spotify denied access: check your app and Premium' : 'Cannot reach Spotify');
@@ -386,7 +394,7 @@ async function poll() {
       keyRequest(state.track.id);
       loadChords();
     }
-    if (prefs.listen && live.status === 'off' && !document.hidden) setListening(true);
+    if (listening() && live.status === 'off' && !document.hidden) setListening(true);
     renderLive();
   } else if (state.status === 'idle' || state.status === 'disconnected') {
     const had = song;
@@ -412,6 +420,15 @@ document.addEventListener('fullscreenchange', renderLayout);
 addEventListener('resize', renderLayout);
 // The neck takes the space the other sections leave, which changes with their content.
 new ResizeObserver(() => { if (document.body.classList.contains('fit')) renderNeck(); }).observe($('neck'));
+$('sign-out').onclick = async () => {
+  try {
+    const r = await fetch('/logout', { method: 'POST' });
+    if (!r.ok) throw new Error(r.status);
+  } catch { $('status').textContent = 'Could not sign out, try again'; return; }
+  stream?.close();
+  stream = null;
+  poll();
+};
 $('lane').onclick = showLaneChord;
 $('now-chord').onclick = () => {
   const named = sounding === null ? null : nameChord(sounding, key.tonic, key.mode);
@@ -422,10 +439,11 @@ $('follow').onclick = () => { prefs.follow = !prefs.follow; save(); renderLive()
 setInterval(tick, 250);
 requestAnimationFrame(frame);
 
+notice = {
+  failed: 'Could not sign in with Spotify, try again',
+  'not-invited': 'This Spotify account has not been invited yet. Ask the owner to add it',
+}[new URLSearchParams(location.search).get('login')] ?? '';
+if (notice) history.replaceState(null, '', '/');
 renderLayout();
 renderKey();
 poll();
-if (new URLSearchParams(location.search).get('login') === 'failed') {
-  $('artist').textContent = 'Could not connect to Spotify, try again';
-  history.replaceState(null, '', '/');
-}

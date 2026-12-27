@@ -21,17 +21,25 @@ ssh rpi5.local 'bash -s' < deploy/install.sh
 
 The first run downloads the project and stops to ask for the settings. The second one starts it. It runs as a normal user, without root. After a change in the `.service` or `.timer` files, run it again.
 
-## Opening it
+## Opening it to the internet
 
-The app has no login yet, so on the Pi it only answers to the Pi itself. Open it from the PC through SSH:
+The app listens on `127.0.0.1:8000` only. A web server with HTTPS goes in front of it, for example [Caddy](https://caddyserver.com):
 
 ```
-ssh -N -L 8000:127.0.0.1:8000 rpi5.local
+guitar.example.org {
+	encode gzip
+	reverse_proxy 127.0.0.1:8000
+}
 ```
 
-Then go to http://127.0.0.1:8000. Close the copy on the PC first, as both use port 8000. The Pi keeps its own Spotify connection, keys and chords.
+1. In the router, forward ports 80 and 443 to the Pi, and nothing else.
+2. In the Spotify dashboard, add the redirect URI `https://guitar.example.org/callback`.
+3. In `~/guitar/.env`, set `SPOTIFY_REDIRECT_URI` to that same address. The app then answers to that name and sends its cookies only over HTTPS.
+4. Restart it: `systemctl --user restart guitar`.
 
-**Listen** does not work there: chords are detected from the sound of the PC.
+To let someone in, add their Spotify account under User Management in the dashboard. Everyone else is turned away after signing in.
+
+**Listen** does not appear there: chords are detected from the sound of a PC. Songs heard before show their saved chords.
 
 ## Looking at it
 

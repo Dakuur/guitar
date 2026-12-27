@@ -23,5 +23,6 @@ class Store:
     def delete(self, name):
         self._db.execute("DELETE FROM kv WHERE name = ?", (name,))
 
-    def get_tokens(self):
-        return self.get("tokens")
+    def names(self, prefix):
+        rows = self._db.execute("SELECT name FROM kv WHERE substr(name, 1, ?) = ?", (len(prefix), prefix))
+        return [name for name, in rows]

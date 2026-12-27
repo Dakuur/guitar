@@ -6,7 +6,7 @@
 
 The browser asks the server every 5 seconds, and the server asks Spotify. In between, the browser works out the position by itself. Small differences are corrected gradually and real seeks are applied at once.
 
-Login uses OAuth with PKCE, so there is no Client Secret. If Spotify asks to wait, it is not contacted again until that time has passed.
+Login uses OAuth with PKCE, so there is no Client Secret. Each browser gets its own session, with its own access to Spotify, for 90 days or until it signs out. The session cookie cannot be read from the page, and the database only keeps a hash of it. Without a session the server gives out no data. If Spotify asks to wait, it is not contacted again until that time has passed.
 
 Code: `app/spotify.py`, `web/clock.js`, `web/timeline.js`
 
@@ -82,6 +82,6 @@ In `data/guitar.db`, outside git: the Spotify session, the keys, and the chords 
 | 1 | Song, key and scale | Done |
 | 2 | Live chords | Done |
 | 3 | Theory, riffs, licks and progress | Pending |
-| 4 | Raspberry Pi with HTTPS and login | Pending |
+| 4 | Raspberry Pi with HTTPS and login | Done, except sending the live chords from the PC |
 
 In phase 4 the Raspberry Pi will not be able to hear the PC. Capture and detection will stay on the PC and send it the chords.
