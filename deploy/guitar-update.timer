@@ -1,0 +1,8 @@
+[Unit]
+Description=Look for a new version of the guitar assistant
+
+[Timer]
+OnCalendar=minutely
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,49 @@
+name: Test and deploy
+
+on:
+  push:
+    branches-ignore: [production]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm # same processor family and Python as the Raspberry Pi
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: pip install -q --require-hashes -r deploy/requirements.txt
+      - run: pip install -q pytest==8.4.2
+      - run: npm test
+      - run: python -m pytest -q
+      - run: shellcheck deploy/*.sh
+      - name: Start the app
+        env:
+          SPOTIFY_CLIENT_ID: test
+        run: |
+          python -m uvicorn app.main:build --factory --host 127.0.0.1 --port 8000 &
+          curl -fsS --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8000/
+          curl -fsS http://127.0.0.1:8000/api/now
+
+  # The Raspberry Pi follows the production branch, so nothing has to connect to it.
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: git push origin HEAD:refs/heads/production

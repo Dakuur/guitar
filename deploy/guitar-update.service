@@ -1,0 +1,6 @@
+[Unit]
+Description=Update the guitar assistant
+
+[Service]
+Type=oneshot
+ExecStart=%h/guitar/deploy/update.sh

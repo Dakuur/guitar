@@ -44,6 +44,10 @@ You need Python 3.11 or later, Spotify Premium and an app in the [Spotify dashbo
 
 Open http://127.0.0.1:8000, connect Spotify and select **Listen**.
 
+## Deploy
+
+Every push to `main` that passes the tests is installed on a Raspberry Pi. See [docs/deploy.md](docs/deploy.md).
+
 ## Tests
 
 The JavaScript tests need Node.js.

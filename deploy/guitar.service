@@ -1,0 +1,11 @@
+[Unit]
+Description=Guitar assistant
+
+[Service]
+WorkingDirectory=%h/guitar
+ExecStart=%h/guitar/.venv/bin/python -m uvicorn app.main:build --factory --host 127.0.0.1 --port 8000 --timeout-graceful-shutdown 2
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
