@@ -8,7 +8,7 @@
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-body { background: var(--page); color: var(--text); font: 400 14px/20px "Instrument Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+body { background: var(--page); color: var(--text); font: 400 14px/20px "Instrument Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 button, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; }
 .bar { display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 32px; border-bottom: 1px solid var(--line); }
@@ -141,4 +141,53 @@ h2 { font-size: 16px; line-height: 24px; font-weight: 500; }
   .key { flex-basis: 100%; max-width: none; padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--line); }
   .panel { padding: 16px; }
 }
+/* Full screen on a phone: one screen, with sideways scrolling inside the rows that need it */
+.phone { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.phone .bar { position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 16px); height: auto; padding: 0; }
+.phone :is(.wordmark, .status, #sign-out, #fullscreen-label, .live-head, .chords-section h2, .chords-section .hint, .key .label) { display: none; }
+.phone #fullscreen { justify-content: center; width: 44px; height: 44px; padding: 0; }
+.phone main { flex: 1; display: flex; flex-direction: column; gap: 12px; width: 100%; min-height: 0; max-width: none; padding: 12px 16px; }
+.phone main > * { flex: none; }
+.phone .song { gap: 8px 12px; padding-right: 56px; }
+.phone .cover { width: 56px; height: 56px; }
+.phone .song-text { flex: 1 1 0; }
+.phone :is(h1, #artist) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.phone h1 { font-size: 20px; line-height: 24px; }
+.phone #artist { margin-top: 0; }
+.phone .progress { gap: 8px; margin-top: 0; }
+.phone .key { min-width: 0; padding: 0; border: 0; }
+.phone .key-selects { margin: 0 0 0 -8px; }
+.phone .key-selects select { font-size: 24px; line-height: 32px; }
+.phone .lane { height: 56px; margin-top: 0; }
+.phone .blocks div, .phone .blocks div::before { height: 40px; line-height: 40px; }
+.phone .blocks .likely { line-height: 38px; }
+.phone .panel { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 0; border: 0; background: none; }
+.phone .neck { display: flex; flex: 1; align-items: center; min-height: 0; overflow: auto hidden; }
+.phone .neck svg { flex: none; width: 1000px; min-width: 0; height: auto; max-height: 100%; margin: 0 auto; }
+.phone :is(.controls, .tabs, .legend, .legend ul, .chords) { flex-wrap: nowrap; }
+.phone :is(.controls, .legend, .chords) { overflow-x: auto; scrollbar-width: none; }
+.phone :is(.controls, .tabs button, .legend li, .legend .label) { flex: none; white-space: nowrap; }
+.phone .chords { display: flex; margin-top: 0; }
+.phone .chords button { flex: none; min-width: 80px; padding: 8px 12px; }
+.phone .chords b { font-size: 16px; line-height: 24px; white-space: nowrap; }
+
+.portrait .song { flex-wrap: wrap; }
+.portrait .key { display: flex; flex: 1 0 100%; align-items: center; gap: 4px 16px; margin-right: -56px; }
+.portrait .key-meta { font-size: 13px; }
+.portrait .live-now { margin-top: 8px; }
+.portrait .live-now .hint { flex-basis: 100%; margin: 0; }
+.portrait .controls { margin-bottom: 12px; }
+.portrait .options { flex-wrap: nowrap; }
+.portrait .legend { margin-top: 8px; }
+
+.landscape main { gap: 8px; padding: 8px 16px; }
+.landscape .bar { top: calc(env(safe-area-inset-top) + 8px); }
+.landscape .song { flex-wrap: nowrap; }
+.landscape .cover { width: 44px; height: 44px; }
+.landscape .key { flex: none; }
+.landscape :is(.progress, .key-meta, .live-now, .controls, .legend, .chords span) { display: none; }
+.landscape .lane { height: 48px; }
+.landscape .blocks div { top: 4px; }
+.landscape .chords button { flex: 1 0 auto; padding: 8px 12px; text-align: center; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

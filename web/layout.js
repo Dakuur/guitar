@@ -26,3 +26,13 @@ export function shapePosition(near, box, neck, view) {
   const inside = (value, size, limit) => Math.max(8, Math.min(value, limit - size - 8));
   return { left: inside(near.left, box.width, view.width), top: inside(top, box.height, view.height) };
 }
+
+/** Full screen on what is too small for the scaled page: 'portrait', 'landscape' or null. */
+export function phoneLayout(width, height) {
+  if (screenScale(width, height) !== null) return null;
+  if (height >= width) return height >= 560 ? 'portrait' : null;
+  return height >= 300 ? 'landscape' : null;
+}
+
+/** Space between strings for a neck drawn 1000 pixels wide that fills the height. */
+export const phoneGap = height => Math.max(28, Math.min(72, (height * NECK_WIDTH / 1000 - NECK_MARGINS) / 5));

@@ -1,7 +1,7 @@
 import { SCALES, TUNINGS, keyName, nameChord, pretty, scaleChords, scaleNotes, scalesFor } from './theory.js';
 import { formatTime, nextPoll, progressAt } from './clock.js';
 import { drawNeck } from './fretboard.js';
-import { screenScale, shapePosition, stringGap } from './layout.js';
+import { phoneGap, phoneLayout, screenScale, shapePosition, stringGap } from './layout.js';
 import { drawShape, shapeFor } from './shapes.js';
 import { predict } from './predict.js';
 import { chordAt, settle, suggestKey, unsaved } from './timeline.js';
@@ -142,15 +142,31 @@ const FULLSCREEN_ICONS = {
   exit: 'M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3',
 };
 let scale = 1;
+let fullInPage = false; // iPhones do not let a page take the whole screen
+
+async function toggleFullscreen() {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  if (!fullInPage && document.fullscreenEnabled) {
+    try { return await document.documentElement.requestFullscreen(); } catch { /* the page can still do it on its own */ }
+  }
+  fullInPage = !fullInPage;
+  renderLayout();
+}
 
 function renderLayout() {
-  const full = Boolean(document.fullscreenElement);
+  const full = Boolean(document.fullscreenElement) || fullInPage;
   const fit = full ? screenScale(innerWidth, innerHeight) : null;
   scale = fit ?? 1;
   document.body.classList.toggle('full', full);
   document.body.classList.toggle('fit', fit !== null);
+  const phone = full ? phoneLayout(innerWidth, innerHeight) : null;
+  document.body.classList.toggle('phone', phone !== null);
+  document.body.classList.toggle('portrait', phone === 'portrait');
+  document.body.classList.toggle('landscape', phone === 'landscape');
+  if (phone) scrollTo(0, 0);
   document.body.style.setProperty('--scale', scale);
   $('fullscreen-label').textContent = full ? 'Exit full screen' : 'Full screen';
+  $('fullscreen').setAttribute('aria-label', $('fullscreen-label').textContent);
   $('fullscreen-icon').setAttribute('d', FULLSCREEN_ICONS[full ? 'exit' : 'enter']);
   if ($('shape').matches(':popover-open')) $('shape').hidePopover();
   renderNeck();
@@ -173,7 +189,9 @@ function renderNeck() {
   const title = !known && !active ? 'Pick the key of the song to see its scale'
     : active ? pretty(active.name) : scaleName();
   const neck = $('neck');
-  const gap = document.body.classList.contains('fit') ? stringGap(neck.clientWidth, neck.clientHeight) : undefined;
+  const { classList } = document.body;
+  const gap = classList.contains('fit') ? stringGap(neck.clientWidth, neck.clientHeight)
+    : classList.contains('phone') ? phoneGap(neck.clientHeight) : undefined;
   drawNeck(neck, TUNINGS[prefs.tuning].notes, notes, title, gap);
   $('legend-title').textContent = title;
   $('legend').replaceChildren(...shown.map(n => {
@@ -414,12 +432,11 @@ $('tonic').onchange = $('mode').onchange = () => changeKey(readKey());
 $('use-key').onclick = () => changeKey(suggestion);
 $('auto').onclick = () => keyRequest(song.track.id, { method: 'DELETE' });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-$('fullscreen').hidden = !document.fullscreenEnabled;
-$('fullscreen').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+$('fullscreen').onclick = toggleFullscreen;
 document.addEventListener('fullscreenchange', renderLayout);
 addEventListener('resize', renderLayout);
 // The neck takes the space the other sections leave, which changes with their content.
-new ResizeObserver(() => { if (document.body.classList.contains('fit')) renderNeck(); }).observe($('neck'));
+new ResizeObserver(() => { if (document.body.matches('.fit, .phone')) renderNeck(); }).observe($('neck'));
 $('sign-out').onclick = async () => {
   try {
     const r = await fetch('/logout', { method: 'POST' });

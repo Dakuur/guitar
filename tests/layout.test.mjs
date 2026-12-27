@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { screenScale, shapePosition, stringGap } from '../web/layout.js';
+import { phoneGap, phoneLayout, screenScale, shapePosition, stringGap } from '../web/layout.js';
 
 test('the page grows with the screen, limited by its tighter side', () => {
   assert.equal(screenScale(1440, 900), 1);
@@ -30,4 +30,17 @@ test('it opens next to the click when the neck is narrow or out of view', () => 
   assert.deepEqual(shapePosition(near, box, { top: 100, right: 380 }, { width: 390, height: 844 }), { left: 100, top: 408 });
   assert.deepEqual(shapePosition(near, box, { top: -200, right: 1387 }, { width: 1440, height: 900 }), { left: 100, top: 408 });
   assert.deepEqual(shapePosition({ top: 700, bottom: 800, left: 380 }, box, { top: 1, right: 380 }, { width: 390, height: 844 }), { left: 142, top: 412 });
+});
+test('phones get their own full screen, upright or on their side', () => {
+  assert.equal(phoneLayout(390, 844), 'portrait');
+  assert.equal(phoneLayout(360, 600), 'portrait');
+  assert.equal(phoneLayout(844, 390), 'landscape');
+  assert.equal(phoneLayout(667, 320), 'landscape');
+  assert.equal(phoneLayout(1440, 900), null);
+  assert.equal(phoneLayout(320, 400), null);
+});
+test('on a phone the neck fills the height and scrolls sideways', () => {
+  assert.equal(phoneGap(210), 36);
+  assert.equal(phoneGap(100), 28);
+  assert.equal(phoneGap(600), 72);
 });

@@ -67,7 +67,7 @@ Code: `web/shapes.js`
 
 ## 8. Full screen
 
-The page is laid out for 1440 × 900 and scaled to the real screen, so everything fits without scrolling. The neck takes the space that is left by spreading its strings. On screens too small for that, the normal scrolling layout stays. The cover behind is darkened so that text stays readable over bright artwork.
+The page is laid out for 1440 × 900 and scaled to the real screen, so everything fits without scrolling. The neck takes the space that is left by spreading its strings. Phones have their own layout, upright or on their side: the page stays still and the neck scrolls sideways. iPhones do not let a page take the whole screen, so there it fills the browser instead. The cover behind is darkened so that text stays readable over bright artwork.
 
 Code: `web/layout.js`
 
